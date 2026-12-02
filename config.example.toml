@@ -1,0 +1,22 @@
+[server]
+host = "127.0.0.1"
+port = 8443
+# Set SRKIT_TOKEN in the environment; do not put production credentials in this file.
+
+[engine]
+# Paths relative to this config file. Package native worker + models beside SRkit.
+executable = "runtime/realesrgan-ncnn-vulkan" # Windows: add .exe
+models = "runtime/models"
+model = "realesrgan-x4plus"
+gpu = 0
+# Vulkan only; never set -1 (CPU).
+tile = 256
+
+[limits]
+timeout = 180
+queue_timeout = 30
+max_pending = 4
+max_upload = 20971520
+max_input_pixels = 4000000
+max_output_pixels = 64000000
+max_output_side = 8192

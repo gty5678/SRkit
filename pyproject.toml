@@ -1,0 +1,27 @@
+[project]
+name = "srkit"
+version = "0.1.0"
+description = "Headless Real-ESRGAN ncnn Vulkan HTTP service"
+requires-python = ">=3.11,<3.14"
+dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1", "python-multipart>=0.0.20,<1", "pillow>=11,<13"]
+
+[project.scripts]
+srkit = "srkit.cli:main"
+
+[project.optional-dependencies]
+hat = [
+    "gdown>=6.5.1",
+    "spandrel>=0.4",
+    "torch>=2.6",
+    "torchvision>=0.21",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "httpx>=0.28,<1", "pyinstaller>=6.11,<7", "ruff>=0.11,<1"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
