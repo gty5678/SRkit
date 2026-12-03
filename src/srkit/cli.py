@@ -20,8 +20,6 @@ def main():
     settings, server = load_settings(args.config)
     host = args.host or server.get("host", "127.0.0.1")
     port = args.port or int(server.get("port", 8443))
-    if host not in {"127.0.0.1", "::1", "localhost"} and not settings.token:
-        parser.error("Set SRKIT_TOKEN before exposing the service to a network")
     if bool(args.ssl_certfile) != bool(args.ssl_keyfile):
         parser.error("Supply both --ssl-certfile and --ssl-keyfile")
     uvicorn.run(

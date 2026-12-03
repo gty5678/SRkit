@@ -25,7 +25,7 @@ def png(size=(12, 8), alpha=97):
 def settings(tmp_path):
     for suffix in ("param", "bin"):
         (tmp_path / f"realesrgan-x4plus.{suffix}").write_bytes(b"test")
-    return Settings(engine=Path(sys.executable), models=tmp_path, token="test-secret")
+    return Settings(engine=Path(sys.executable), models=tmp_path)
 
 
 @pytest.fixture
@@ -39,12 +39,11 @@ def client(settings, monkeypatch):
         yield instance
 
 
-def upload(client, data=None, token="test-secret", scale=None):
+def upload(client, data=None, scale=None):
     return client.post(
         "/v1/upscale",
         params={} if scale is None else {"scale": scale},
         files={"image": ("image.png", png() if data is None else data, "image/png")},
-        headers={"Authorization": f"Bearer {token}"},
     )
 
 
@@ -60,15 +59,12 @@ def test_contract_and_alpha(client, scale, size):
 
 
 def test_errors(client):
-    assert upload(client, token="wrong").status_code == 401
     assert upload(client, data=b"not an image").status_code == 400
     assert upload(client, data=b"").status_code == 400
     response = upload(client, scale=4)
     assert response.status_code == 422
     assert response.json()["error"]["message"] == "Scale must be 2 or 3"
-    response = client.post(
-        "/v1/upscale", headers={"Authorization": "Bearer test-secret"}
-    )
+    response = client.post("/v1/upscale")
     assert response.status_code == 422
     assert "message" in response.json()["error"]
 
@@ -149,13 +145,11 @@ def test_native_worker_lifecycle(settings, tmp_path, behavior, status):
         assert not client.app.state.engine.lock.locked()
 
 
-def test_config_relative_paths_and_gpu(tmp_path, monkeypatch):
+def test_config_relative_paths_and_gpu(tmp_path):
     config = tmp_path / "service.toml"
     config.write_text('[engine]\nexecutable="worker"\nmodels="models"\ngpu=1\n')
-    monkeypatch.setenv("SRKIT_TOKEN", "environment-token")
     settings, _ = load_settings(config)
     assert settings.engine == tmp_path / "worker"
-    assert settings.token == "environment-token"
     assert settings.gpu == 1
     with pytest.raises(ValueError):
         replace(settings, gpu=-1)
@@ -193,10 +187,7 @@ def test_malformed_multipart_error(client):
     response = client.post(
         "/v1/upscale",
         content=b"broken",
-        headers={
-            "Content-Type": "multipart/form-data",
-            "Authorization": "Bearer test-secret",
-        },
+        headers={"Content-Type": "multipart/form-data"},
     )
     assert response.status_code == 400
     assert "message" in response.json()["error"]

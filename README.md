@@ -31,11 +31,8 @@ uv run srkit --config config.local.toml
 对外服务使用 HTTPS，可通过反向代理终止 TLS，或提供证书直接启动：
 
 ```sh
-# 先在环境变量 SRKIT_TOKEN 中设置访问令牌
 uv run srkit --host 0.0.0.0 --port 8443 --ssl-certfile /path/fullchain.pem --ssl-keyfile /path/private.key
 ```
-
-非本机监听必须设置令牌。Windows PowerShell 用 `$env:SRKIT_TOKEN='...'`，macOS 用 `export SRKIT_TOKEN='...'`。密钥和令牌不要加入仓库或分发包。
 
 ## 接口
 
@@ -47,7 +44,7 @@ uv run srkit --host 0.0.0.0 --port 8443 --ssl-certfile /path/fullchain.pem --ssl
 
 查询参数 `scale` 支持 `2` 和 `3`，省略时默认为 `2`。
 
-配置令牌后请求头为 `Authorization: Bearer <token>`。成功返回 `200 image/png`，失败返回 `{"error":{"code":413,"message":"..."}}`。不保存上传文件和结果；临时文件在任务结束后删除。
+请求无需令牌。成功返回 `200 image/png`，失败返回 `{"error":{"code":413,"message":"..."}}`。不保存上传文件和结果；临时文件在任务结束后删除。
 
 ```sh
 curl --fail-with-body 'http://127.0.0.1:8443/v1/upscale?scale=3' \
@@ -60,9 +57,9 @@ GPU 推理串行执行，最多 4 个进行中/等待任务，排队 30 秒，nc
 
 ## 接入封面制作器
 
-Darkeye 封面编辑器的图片属性提供“2× 增强”和“3× 增强”按钮。可在“设置 → 外部超分服务”配置完整 URL（例如 `https://your-host:8443/v1/upscale`）与令牌。本机可填 `http://127.0.0.1:8443/v1/upscale`。URL 保存到应用设置，令牌仅在当前会话保留。
+Darkeye 封面编辑器的图片属性提供“2× 增强”和“3× 增强”按钮。可在“设置 → 外部超分服务”配置完整 URL（例如 `https://your-host:8443/v1/upscale`）。令牌留空。本机可填 `http://127.0.0.1:8443/v1/upscale`。URL 保存到应用设置。
 
-也可在启动 demo 前设置 `DARKEYE_SR_URL` / `DARKEYE_SR_TOKEN`。自建 CA 用 `DARKEYE_SR_CA_FILE=/path/ca.pem` 配置信任；客户端始终校验证书。增强仅替换原图，保留位置和裁剪，支持取消和撤销。处理中若修改文档，返回结果会被丢弃，避免覆盖新编辑内容。
+也可在启动 demo 前设置 `DARKEYE_SR_URL`。自建 CA 用 `DARKEYE_SR_CA_FILE=/path/ca.pem` 配置信任；客户端始终校验证书。增强仅替换原图，保留位置和裁剪，支持取消和撤销。处理中若修改文档，返回结果会被丢弃，避免覆盖新编辑内容。
 
 ## 打包
 
@@ -76,7 +73,7 @@ uv run --locked --extra hat python tools/package_service.py
 uv run --locked python tools/package_service.py --backend ncnn
 ```
 
-脚本从 `runtime/` 复制所需模型及原生引擎文件，可用 `--runtime /path/to/runtime` 指定其他来源。Real-HAT 版本自带 PyTorch 及 Spandrel，并以 `config.hat.toml` 作为包内默认配置。部署设置可通过 `--config` 指定，令牌通过 `SRKIT_TOKEN` 设置。
+脚本从 `runtime/` 复制所需模型及原生引擎文件，可用 `--runtime /path/to/runtime` 指定其他来源。Real-HAT 版本自带 PyTorch 及 Spandrel，并以 `config.hat.toml` 作为包内默认配置。部署设置可通过 `--config` 指定。
 
 产物位于 `dist/SRkit-hat/` 或 `dist/SRkit-ncnn/`。运行目录里的 `SRkit`（Windows 为 `SRkit.exe`），也可以在 Darkeye 的外部超分服务设置中选择该文件。分发时保留完整目录和引擎、模型与依赖的许可证。目标机器不需要安装 Python 或 uv。启动后访问 `http://127.0.0.1:8443/health` 查看后端和模型状态。
 
@@ -89,7 +86,7 @@ uv run pytest -q
 uv run ruff check src tests tools
 ```
 
-测试覆盖接口、鉴权、尺寸与上传限制、透明度、队列与取消、工作进程超时/失败/输出验证。测试中的引擎为受控替身，不代表实际 GPU 推理通过；真实 GPU 需安装对应 runtime 后另外验证。
+测试覆盖无令牌超分请求、尺寸与上传限制、透明度、队列与取消、工作进程超时/失败/输出验证。测试中的引擎为受控替身，不代表实际 GPU 推理通过；真实 GPU 需安装对应 runtime 后另外验证。
 
 本机 macOS ARM64 验证通过 15 项 Python 测试。Real-HAT 和 ncnn 两个包均通过真实 HTTP 超分请求，返回 2 倍 PNG 并保留透明通道。Real-HAT 另验证了 Apple MPS 推理。Windows 打包和 GPU 推理需在目标机器验证。
 
@@ -100,7 +97,7 @@ uv run ruff check src tests tools
 3. 按 F5，选择 **SRkit: FastAPI 本地调试**。启动前自动执行 `uv sync --locked --group dev`，使用本项目 `.venv`，Windows 自动切换到 `Scripts/python.exe`。
 4. 在 darkeye 的另一个 VS Code 窗口启动 **Cover Maker Demo macOS Debug**，导入并选中图片，点击“2× 增强”或“3× 增强”提交图片。Demo 调试配置已连接 `http://127.0.0.1:8443/v1/upscale`，请求会触发服务断点。
 
-调试默认仅监听本机 HTTP；正式部署仍支持 HTTPS。若服务配置了 `SRKIT_TOKEN`，合成器的“服务设置…”填写相同令牌。原生 ncnn 工作进程不支持 Python 断点；预处理、请求和结果处理可正常断点调试。暂停时间过长会触发客户端超时。
+调试默认仅监听本机 HTTP；正式部署仍支持 HTTPS。原生 ncnn 工作进程不支持 Python 断点；预处理、请求和结果处理可正常断点调试。暂停时间过长会触发客户端超时。
 
 命令面板“运行任务”提供 `SRkit: tests` 和 `SRkit: PyInstaller`。后者默认构建 Real-HAT 版本。
 

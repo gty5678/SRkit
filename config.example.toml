@@ -1,7 +1,6 @@
 [server]
 host = "127.0.0.1"
 port = 8443
-# Set SRKIT_TOKEN in the environment; do not put production credentials in this file.
 
 [engine]
 # Paths relative to this config file. Package native worker + models beside SRkit.

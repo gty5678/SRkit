@@ -14,7 +14,6 @@ class Settings:
     device: str = "auto"
     gpu: int = 0
     tile: int = 256
-    token: str = ""
     timeout: float = 180
     queue_timeout: float = 30
     max_upload: int = 20 * 1024 * 1024
@@ -109,7 +108,6 @@ def load_settings(path: Path | None):
         device=engine.get("device", "auto"),
         gpu=int(engine.get("gpu", 0)),
         tile=int(engine.get("tile", 256)),
-        token=os.getenv("SRKIT_TOKEN", server.get("token", "")),
         **limits,
     )
     return settings, server

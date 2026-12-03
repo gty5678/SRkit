@@ -1,5 +1,4 @@
 import asyncio
-import secrets
 from typing import Annotated
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
@@ -27,13 +26,6 @@ class RequestGuard:
         if scope["type"] != "http" or scope["path"] != "/v1/upscale":
             return await self.app(scope, receive, send)
         headers = dict(scope["headers"])
-        if self.settings.token and not secrets.compare_digest(
-            headers.get(b"authorization", b""),
-            ("Bearer " + self.settings.token).encode(),
-        ):
-            return await error_response(401, "Invalid bearer token")(
-                scope, receive, send
-            )
         limit = self.settings.max_upload + 64 * 1024
         try:
             length = int(headers.get(b"content-length", b"0"))
