@@ -77,7 +77,7 @@ class Engine:
                     ):
                         raise HTTPException(415, "Use a still PNG, JPEG or WebP image")
                     width, height = source.size
-                    # Both backends infer at 4x before resizing to the requested output.
+                    # Real-HAT infers at 4x before resizing to the requested output.
                     if (
                         width * height > s.max_input_pixels
                         or width * height * 16 > s.max_output_pixels
@@ -100,79 +100,35 @@ class Engine:
 
     async def run(self, source, output, disconnected):
         s = self.settings
+        frozen = getattr(sys, "frozen", False)
+        # A frozen child reuses the parent's extracted model and libraries.
+        worker = (
+            "--hat-worker" if frozen else str(Path(__file__).with_name("hat_worker.py"))
+        )
         args = [
             str(s.engine),
-            "-i",
+            worker,
+            "--input",
             str(source),
-            "-o",
+            "--output",
             str(output),
-            "-m",
-            str(s.models),
-            "-n",
-            s.model,
-            "-s",
-            "4",
-            "-t",
+            "--model",
+            str(s.model_path),
+            "--tile",
             str(s.tile),
-            "-g",
-            str(s.gpu),
-            "-j",
-            "1:1:1",
-            "-f",
-            "png",
+            "--device",
+            s.device,
         ]
-        frozen = getattr(sys, "frozen", False)
-        bundled_worker = (
-            frozen and s.backend == "pytorch" and s.engine == Path(sys.executable)
-        )
-        if s.backend == "pytorch":
-            worker = (
-                "--hat-worker"
-                if bundled_worker
-                else str(Path(__file__).with_name("hat_worker.py"))
-            )
-            args = [
-                str(s.engine),
-                worker,
-                "--input",
-                str(source),
-                "--output",
-                str(output),
-                "--model",
-                str(s.models / f"{s.model}.pth"),
-                "--tile",
-                str(s.tile),
-                "--device",
-                s.device,
-            ]
-        env = os.environ.copy()
-        # Avoid injecting PyInstaller's private libraries into the native worker.
-        if not bundled_worker:
-            if "LD_LIBRARY_PATH_ORIG" in env:
-                env["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
-            else:
-                env.pop("LD_LIBRARY_PATH", None)
-        # Frozen Windows apps change the inherited DLL search directory.
-        # The worker must resolve its own Vulkan DLLs rather than bundled Python DLLs.
-        frozen_windows = os.name == "nt" and frozen and not bundled_worker
-        if frozen_windows:
-            import ctypes
-
-            ctypes.windll.kernel32.SetDllDirectoryW(None)
         try:
             process = await asyncio.create_subprocess_exec(
                 *args,
                 stdout=asyncio.subprocess.DEVNULL,
                 stderr=None,
-                env=env,
                 creationflags=0x08000000 if os.name == "nt" else 0,
             )
         except OSError:
             log.exception("Could not start inference worker")
             raise HTTPException(503, "Could not start inference engine") from None
-        finally:
-            if frozen_windows:
-                ctypes.windll.kernel32.SetDllDirectoryW(sys._MEIPASS)
         try:
             deadline = asyncio.get_running_loop().time() + s.timeout
             while process.returncode is None:

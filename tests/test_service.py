@@ -23,8 +23,7 @@ def png(size=(12, 8), alpha=97):
 
 @pytest.fixture
 def settings(tmp_path):
-    for suffix in ("param", "bin"):
-        (tmp_path / f"realesrgan-x4plus.{suffix}").write_bytes(b"test")
+    (tmp_path / "Real_HAT_GAN_SRx4.pth").write_bytes(b"test")
     return Settings(engine=Path(sys.executable), models=tmp_path)
 
 
@@ -120,16 +119,16 @@ def test_queue_and_cancellation(settings, monkeypatch):
     "behavior,status",
     [("success", 200), ("fail", 502), ("sleep", 504), ("wrong_size", 502)],
 )
-def test_native_worker_lifecycle(settings, tmp_path, behavior, status):
+def test_hat_worker_lifecycle(settings, tmp_path, behavior, status):
     worker = tmp_path / "worker"
     worker.write_text(
         f"#!{sys.executable}\n"
         + "import sys, time\nfrom PIL import Image\n"
         + f"behavior = {behavior!r}\n"
-        + "assert sys.argv[sys.argv.index('-g')+1] == '0'\n"
+        + "assert sys.argv[sys.argv.index('--model')+1].endswith('Real_HAT_GAN_SRx4.pth')\n"
         + "if behavior == 'fail': sys.exit(7)\n"
         + "if behavior == 'sleep': time.sleep(10)\n"
-        + "source = sys.argv[sys.argv.index('-i')+1]\noutput = sys.argv[sys.argv.index('-o')+1]\n"
+        + "source = sys.argv[sys.argv.index('--input')+1]\noutput = sys.argv[sys.argv.index('--output')+1]\n"
         + "im = Image.open(source)\nfactor = 3 if behavior == 'wrong_size' else 4\n"
         + "im.resize((im.width*factor, im.height*factor)).save(output)\n"
     )
@@ -145,18 +144,19 @@ def test_native_worker_lifecycle(settings, tmp_path, behavior, status):
         assert not client.app.state.engine.lock.locked()
 
 
-def test_config_relative_paths_and_gpu(tmp_path):
+def test_config_relative_paths_and_tile(tmp_path):
     config = tmp_path / "service.toml"
-    config.write_text('[engine]\nexecutable="worker"\nmodels="models"\ngpu=1\n')
+    config.write_text('[engine]\nexecutable="worker"\nmodels="models"\ntile=64\n')
     settings, _ = load_settings(config)
     assert settings.engine == tmp_path / "worker"
-    assert settings.gpu == 1
+    assert settings.models == tmp_path / "models"
+    assert settings.tile == 64
     with pytest.raises(ValueError):
-        replace(settings, gpu=-1)
+        replace(settings, tile=16)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX native executable fixture")
-def test_disconnect_terminates_native_worker(settings, tmp_path):
+def test_disconnect_terminates_hat_worker(settings, tmp_path):
     pid_file = tmp_path / "worker.pid"
     worker_file = tmp_path / "sleeping-worker"
     worker_file.write_text(
@@ -193,36 +193,14 @@ def test_malformed_multipart_error(client):
     assert "message" in response.json()["error"]
 
 
-def test_hat_backend_health_and_contract(settings, monkeypatch):
-    import importlib.util
-
-    original = importlib.util.find_spec
-    monkeypatch.setattr(
-        importlib.util,
-        "find_spec",
-        lambda name: object() if name in {"torch", "spandrel"} else original(name),
-    )
-    hat = replace(settings, backend="pytorch", model="Real_HAT_GAN_SRx4")
-    assert not hat.ready
-    (hat.models / "Real_HAT_GAN_SRx4.pth").write_bytes(b"test")
-    assert hat.ready
-
-    async def fake_run(self, source, output, disconnected):
-        with Image.open(source) as image:
-            image.resize((image.width * 4, image.height * 4)).save(output)
-
-    monkeypatch.setattr(Engine, "run", fake_run)
-    with TestClient(create_app(hat)) as client:
-        assert client.get("/health").json() == {
-            "status": "ready",
-            "backend": "pytorch",
-            "model": "Real_HAT_GAN_SRx4",
-        }
-        response = upload(client)
-        assert response.status_code == 200
-        with Image.open(io.BytesIO(response.content)) as image:
-            assert image.size == (24, 16)
-            assert image.getpixel((0, 0))[3] == 97
+def test_hat_health(client, settings):
+    assert client.get("/health").json() == {
+        "status": "ready",
+        "backend": "pytorch",
+        "model": "Real_HAT_GAN_SRx4",
+    }
+    settings.model_path.unlink()
+    assert client.get("/health").json()["status"] == "not_ready"
 
 
 def test_hat_config(tmp_path):

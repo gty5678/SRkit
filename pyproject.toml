@@ -1,7 +1,7 @@
 [project]
 name = "srkit"
 version = "0.1.0"
-description = "Headless Real-ESRGAN ncnn Vulkan HTTP service"
+description = "Headless Real-HAT GAN HTTP service"
 requires-python = ">=3.11,<3.14"
 dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1", "python-multipart>=0.0.20,<1", "pillow>=11,<13"]
 
