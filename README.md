@@ -2,9 +2,65 @@
 
 基于 Real-HAT GAN 的无图形界面超分服务，通过 FastAPI 提供 HTTP 和 HTTPS 接口。
 
+## 从源码启动
+
+### 1. 准备 Python 和 uv
+
+项目默认使用 Python 3.12。按 [uv 官方安装指南](https://docs.astral.sh/uv/getting-started/installation/) 安装 uv，打开终端并进入包含 `pyproject.toml` 和 `run_service.py` 的 SRkit 项目根目录。
+
+```sh
+uv --version
+uv python install 3.12
+```
+
+### 2. 下载模型权重
+
+打开 [HAT 官方模型目录（Google Drive）](https://drive.google.com/drive/folders/1HpmReFfoUqUbnAOQ7rvOeNU3uf_m69w0)，找到并下载普通版 **`Real_HAT_GAN_SRx4.pth`**。如果 Google Drive 提示文件太大、无法扫描，点击“仍要下载”。在项目根目录下创建 `runtime/models/`（如果还没有），将下载的文件保留原名放进去。
+
+```text
+SRkit/
+├── run_service.py
+├── config.example.toml
+└── runtime/
+    └── models/
+        └── Real_HAT_GAN_SRx4.pth
+```
+
+### 3. 启动服务
+
+在项目根目录执行以下命令。Windows PowerShell 和 macOS 终端使用同一条命令。首次运行时，uv 会创建 `.venv`，按 `uv.lock` 安装依赖，并通过 `--extra hat` 安装 PyTorch 和 Spandrel 等推理依赖。Windows x64 使用 CUDA 12.8 版 PyTorch。
+
+```sh
+uv run --locked --extra hat python run_service.py --config config.example.toml
+```
+
+也可以先用 `uv sync --locked --extra hat` 安装依赖，然后直接调用虚拟环境中的 Python。
+
+Windows PowerShell
+
+```powershell
+.\.venv\Scripts\python.exe run_service.py --config config.example.toml
+```
+
+macOS
+
+```sh
+./.venv/bin/python run_service.py --config config.example.toml
+```
+
+### 4. 检查服务
+
+保持启动终端运行，在浏览器打开 [http://127.0.0.1:8443/health](http://127.0.0.1:8443/health)。返回 `"status":"ready"` 表示服务找到了模型文件和推理依赖，可以提交下文的超分请求。若返回 `"status":"not_ready"`，检查权重文件名和路径，并确认安装依赖时带了 `--extra hat`。按 Ctrl+C 停止服务。
+
+### 配置
+
+默认以 HTTP 监听 `127.0.0.1:8443`。用 `--host` 和 `--port` 覆盖监听地址和端口，或用 `--config` 指向自己的 TOML 配置。
+
+`device = "auto"` 优先使用 CUDA，其次是 Apple MPS，最后是 CPU。默认分块大小为 128 像素，可通过配置文件的 `[engine]` 调整。源码运行时可在 `[engine]` 中设置 `models` 指定模型目录，相对路径以配置文件所在目录为基准。
+
 ## Windows 与 macOS 单文件打包
 
-将 `Real_HAT_GAN_SRx4.pth` 放入 `runtime/models/`，在项目目录执行：
+按上文下载模型权重后，在项目根目录执行以下命令。
 
 ```sh
 uv run --locked --extra hat python tools/package_service.py
@@ -26,15 +82,7 @@ macOS 启动命令：
 
 默认监听 `127.0.0.1:8443`。访问 `http://127.0.0.1:8443/health` 检查服务状态。可用 `--host`、`--port` 或 `--config` 覆盖配置。
 
-## 源码启动与配置
-
-模型可从 [HAT 官方模型目录](https://drive.google.com/drive/folders/1HpmReFfoUqUbnAOQ7rvOeNU3uf_m69w0) 获取。
-
-```sh
-uv run --locked --extra hat srkit --config config.example.toml
-```
-
-`device = "auto"` 优先使用 CUDA，其次是 Apple MPS，最后是 CPU。默认分块大小为 128 像素，可通过配置文件的 `[engine]` 调整。源码运行时可设置 `models` 指定模型目录，相对路径以配置文件所在目录为基准。
+## HTTPS
 
 可在反向代理上终止 TLS，或提供证书直接启动 HTTPS：
 
