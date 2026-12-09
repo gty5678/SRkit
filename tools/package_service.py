@@ -18,7 +18,7 @@ def main():
     args = parser.parse_args()
 
     if importlib.util.find_spec("PyInstaller") is None:
-        parser.error("Install the dev dependencies with uv before packaging.")
+        parser.error("Run uv sync --locked --extra hat --group dev before packaging.")
     if any(
         importlib.util.find_spec(module) is None
         for module in ("torch", "torchvision", "spandrel")
@@ -61,7 +61,13 @@ def main():
             check=True,
         )
         package = staging / executable
-        subprocess.run([str(package), "--help"], cwd=staging, check=True)
+        # Load the frozen worker's native dependencies before publishing the EXE.
+        subprocess.run(
+            [str(package), "--hat-worker", "--help"],
+            cwd=staging,
+            check=True,
+            timeout=180,
+        )
         package.replace(destination)
     print(f"Package: {destination}")
 

@@ -2,7 +2,7 @@
 
 基于 Real-HAT GAN 的无图形界面超分服务，通过 FastAPI 提供 HTTP 和 HTTPS 接口。
 
-## macOS 单文件打包
+## Windows 与 macOS 单文件打包
 
 将 `Real_HAT_GAN_SRx4.pth` 放入 `runtime/models/`，在项目目录执行：
 
@@ -10,7 +10,15 @@
 uv run --locked --extra hat python tools/package_service.py
 ```
 
-在目标操作系统和 CPU 架构上构建。macOS 产物为 `dist/SRkit`，其中内置 Real-HAT 权重、Python、PyTorch 和 Spandrel。将这个文件复制到目标机器即可运行。
+在目标操作系统和 CPU 架构上构建。Windows 产物为 `dist/SRkit.exe`，macOS 产物为 `dist/SRkit`。产物内置 Real-HAT 权重、Python、PyTorch 和 Spandrel，可直接复制到目标机器运行。
+
+Windows x64 使用 PyTorch 官方 CUDA 12.8 依赖。使用 PowerShell 启动打包产物：
+
+~~~powershell
+.\dist\SRkit.exe
+~~~
+
+macOS 启动命令：
 
 ```sh
 ./dist/SRkit
@@ -72,9 +80,9 @@ uv run --locked --extra hat ruff check src tests tools
 
 1. 用 VS Code 打开 **SRkit 文件夹**，安装推荐的 Python / Python Debugger 扩展，并确保终端可以运行 `uv`。
 2. 在 `src/srkit/app.py` 的 `upscale` 或 `src/srkit/engine.py` 中设置断点。
-3. 按 F5，选择 **SRkit: FastAPI 本地调试**。启动前自动执行 `uv sync --locked --extra hat --group dev`，使用本项目 `.venv`，Windows 自动切换到 `Scripts/python.exe`。
+3. 按 F5，选择 **SRkit: Real-HAT 本机及局域网调试**。启动前自动同步锁定的 HAT 和开发依赖，使用项目的 `.venv`。把模型放到 `runtime/models/Real_HAT_GAN_SRx4.pth`。
 4. 在 darkeye 的另一个 VS Code 窗口启动 **Cover Maker Demo macOS Debug**，导入并选中图片，点击“2× 增强”或“3× 增强”提交图片。Demo 调试配置已连接 `http://127.0.0.1:8443/v1/upscale`，请求会触发服务断点。
 
-调试默认仅监听本机 HTTP；正式部署仍支持 HTTPS。可在预处理、请求和结果处理代码中设置断点。暂停时间过长会触发客户端超时。
+F5 调试监听所有网络接口。本机通过 `http://127.0.0.1:8443/v1/upscale` 访问，同一局域网的设备改用服务端的局域网 IPv4 地址。断点暂停过久会触发客户端超时。
 
 命令面板“运行任务”提供 `SRkit: tests` 和 `SRkit: PyInstaller`。后者生成单文件可执行程序。

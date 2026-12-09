@@ -2,21 +2,15 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "SRkit: FastAPI 本地调试",
+      "name": "SRkit: Real-HAT 本机及局域网调试",
       "type": "debugpy",
       "request": "launch",
-      "module": "srkit.cli",
+      "program": "${workspaceFolder}/tools/debug_service.py",
       "python": "${workspaceFolder}/.venv/bin/python",
       "windows": {
         "python": "${workspaceFolder}/.venv/Scripts/python.exe"
       },
       "cwd": "${workspaceFolder}",
-      "args": [
-        "--host",
-        "127.0.0.1",
-        "--port",
-        "8443"
-      ],
       "env": {
         "PYTHONUNBUFFERED": "1"
       },
